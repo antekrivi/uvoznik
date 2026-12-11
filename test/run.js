@@ -4,13 +4,13 @@ const path = require('path');
 const fs = require('fs');
 const vm = require('vm');
 
-const ctx = { console, URL, Date, Math, JSON };
+const ctx = { console, URL, Date, Math, JSON, Uint8Array };
 ctx.globalThis = ctx;
 vm.createContext(ctx);
-for (const f of ['lib/xlsx.full.min.js', 'src/tarife.js', 'src/calc.js', 'src/match.js', 'src/extract.js']) {
+for (const f of ['lib/xlsx.full.min.js', 'src/tarife.js', 'src/calc.js', 'src/match.js', 'src/carina.js', 'src/extract.js']) {
   vm.runInContext(fs.readFileSync(path.join(__dirname, '..', f), 'utf8'), ctx, { filename: f });
 }
-const { UvoznikCalc: C, UvoznikMatch: M, UvoznikExtract: X, UvoznikTarife: T, XLSX } = ctx;
+const { UvoznikCalc: C, UvoznikMatch: M, UvoznikExtract: X, UvoznikTarife: T, UvoznikCarina: K, XLSX } = ctx;
 
 let prolaz = 0;
 function test(ime, fn) {
@@ -217,21 +217,61 @@ test('kartica s popisa', () => {
   assert.strictEqual(r.prvaReg.godina, 2020);
 });
 
-test('PPMV novo – komponente', () => {
+test('PPMV novo – tablice očitane iz službenog kalkulatora (2026.)', () => {
   const t = T.DEFAULT_TARIFE;
-  assert.strictEqual(C.ppmvNovo(20000, 0, 'benzin', t).cijenaDio, 0);
-  const p = C.ppmvNovo(30000, 131, 'benzin', t);
-  assert.ok(Math.abs(p.cijenaDio - (30000 - 26544.56) * 0.03) < 0.01);
-  assert.ok(Math.abs(p.co2Dio - (25 * 5 + 11 * 15)) < 0.01);
+  const r2 = x => Math.round(x * 100) / 100;
+  assert.strictEqual(C.ppmvNovo(26544.56, 0, 'benzin', t).cijenaDio, 0);
+  assert.strictEqual(r2(C.ppmvNovo(27000, 0, 'benzin', t).cijenaDio), 411.83);
+  assert.strictEqual(r2(C.ppmvNovo(57141, 0, 'benzin', t).cijenaDio), 2436.55);   // službeno: 2.436,55
+  assert.strictEqual(r2(C.ppmvNovo(150000, 0, 'benzin', t).cijenaDio), 17602.98);
+  assert.strictEqual(r2(C.ppmvNovo(20000, 94, 'benzin', t).co2Dio), 0);
+  assert.strictEqual(r2(C.ppmvNovo(20000, 140, 'benzin', t).co2Dio), 461.12);
+  assert.strictEqual(r2(C.ppmvNovo(20000, 250, 'benzin', t).co2Dio), 11984.42);
+  assert.strictEqual(r2(C.ppmvNovo(20000, 150, 'Diesel', t).co2Dio), 1043.23);
+  assert.strictEqual(r2(C.ppmvNovo(20000, 220, 'dizel', t).co2Dio), 11319.38);
   assert.strictEqual(C.ppmvNovo(60000, 0, 'Elektro', t).ukupno, 0);
 });
 
-test('postotak rabljenog', () => {
+test('postotak rabljenog (Tablica 1, stepenasto)', () => {
   const tp = T.DEFAULT_TARIFE.postotakRabljeno;
-  assert.strictEqual(C.interpoliraj(0, tp), 96);
-  assert.strictEqual(C.interpoliraj(24, tp), 65);
-  assert.strictEqual(C.interpoliraj(60, tp), 41.56);
-  assert.strictEqual(C.interpoliraj(500, tp), 10.32);
+  assert.strictEqual(C.stepenasto(0, tp), 96);
+  assert.strictEqual(C.stepenasto(12, tp), 76.04);
+  assert.strictEqual(C.stepenasto(57, tp), 41.56);   // službeno za 3/2022: 41,56 – 43,16 ovisno o danu
+  assert.strictEqual(C.stepenasto(110, tp), 24.46);  // službeno (Audi A5, 10/2017): 24,46 %
+  assert.strictEqual(C.stepenasto(500, tp), 12.72);
+});
+
+test('parsiranje odgovora službenog kalkulatora', () => {
+  const html = `<div class="page_content"> <p>Upisana prodajna cijena: 57.141,00 EUR</p><p>Upisan datum prve registracije: 15.10.2017.</p>
+    <p>Vrijednosna komponenta na dan prve registracije: <b>3.114,84 EUR</b></p><p>Ekološka komponenta na dan prve registracije: 2.186,20 EUR</p>
+    <p>Iznos posebnog poreza na dan prve registracije: 5.301,04 EUR</p><p>Postotak deprecijacije prema Tablici 1 Pravilnika: 24,46 %</p>
+    <p>Vrijednosna komponenta: 761,89 EUR</p><p>S obzirom da se ...</p><p>Ekološka komponenta: 534,74 EUR</p>
+    <p>Iznos posebnog poreza (vrijednosna komponenta + ekološka komponenta): 1.296,63 EUR (9.769,49 kn)</p></div><form id="formaizracun">`;
+  const r = K.parsirajKalkulator(html);
+  assert.strictEqual(r.iznos, 1296.63);
+  assert.strictEqual(r.osnova, 5301.04);
+  assert.strictEqual(r.postotak, 24.46);
+  assert.strictEqual(r.vrijednosnaNovo, 3114.84);
+  const novo = K.parsirajKalkulator('<div class="page_content">Vrijednosna komponenta: 2.436,55 EUR Ekološka komponenta: 535,44 EUR Iznos posebnog poreza (vrijednosna komponenta + ekološka komponenta): 2.971,99 EUR</div>');
+  assert.strictEqual(novo.iznos, 2971.99);
+  assert.strictEqual(K.parsirajKalkulator('<div class="page_content">Vozila s prosječnom emisijom CO2 0 g/km nisu predmet oporezivanja.</div>').iznos, 0);
+  assert.ok(K.parsirajKalkulator('<div class="page_content">nešto drugo</div>').greska);
+  assert.strictEqual(K.sifraGoriva('Diesel'), 2);
+  assert.strictEqual(K.sifraGoriva('Benzin/Hybrid'), 1);
+  assert.strictEqual(K.sifraGoriva('Autogas (LPG)'), 4);
+});
+
+test('izračun koristi službeni PPMV kad je dostupan', () => {
+  const r = C.izracunaj({ cijena: 19789, prvaReg: { mjesec: 10, godina: 2017 }, km: 120000, kw: 185, gorivo: 'Benzin' },
+    { cijenaNovo: 57141, co2: 144, gorivo: 'Benzin' }, T.DEFAULT_TARIFE, T.DEFAULT_POSTAVKE, new Date(2026, 11, 11),
+    { iznos: 1296.63, osnova: 5301.04, postotak: 24.46, vrijednosnaNovo: 3114.84, ekoloskaNovo: 2186.2 });
+  const p = r.stavke.find(s => s.naziv === 'PPMV');
+  assert.strictEqual(p.iznos, 1296.63);
+  assert.ok(/službeni/.test(p.info));
+  const bez = C.izracunaj({ cijena: 19789, prvaReg: { mjesec: 10, godina: 2017 }, kw: 185 },
+    { cijenaNovo: 57141, co2: 144, gorivo: 'Benzin', vrijediOd: 20170731 }, T.DEFAULT_TARIFE, T.DEFAULT_POSTAVKE, new Date(2026, 11, 11), { greska: 'timeout' });
+  assert.ok(bez.stavke.some(s => s.naziv === 'PPMV (procjena)'));
+  assert.ok(bez.upozorenja.some(u => /nije odgovorio/.test(u)));
 });
 
 test('ukupni izračun', () => {

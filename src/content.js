@@ -4,7 +4,7 @@
   const X = globalThis.UvoznikExtract;
   const M = globalThis.UvoznikMatch;
   const fmt = C.fmt;
-  const KALKULATOR = 'https://carina.gov.hr/trosarinsko-postupanje/dodatne-informacije-o-trosarinama-i-posebnim-porezima/posebni-porez-na-motorna-vozila-3650/informativni-kalkulator-za-izracun-ppmv-a/prodajne-cijene-od-01-07-2013/4841';
+  const KALKULATOR = 'https://carina.gov.hr/propisi-i-sporazumi/trosarinsko-postupanje/dodatne-informacije-o-trosarinama-i-posebnim-porezima/posebni-porez-na-motorna-vozila-3650/informativni-kalkulator-za-izracun-ppmv-a/4838';
 
   let host, shadow, stanje = null;
 
@@ -52,6 +52,7 @@
     osigurajPanel();
     const root = shadow.querySelector('.uv');
     if (!stanje) { root.innerHTML = ''; return; }
+    if (stanje.gumb && stanje.rezultat && !stanje.ppmvCeka) stanje.gumb.textContent = '🇭🇷 ' + fmt(stanje.rezultat.ukupno);
     const o = stanje.oglas;
     if (stanje.zatvoreno) {
       root.innerHTML = `<button class="fab" data-a="otvori">🇭🇷 ${stanje.rezultat ? fmt(stanje.rezultat.ukupno) : 'Uvoznik'}</button>`;
@@ -66,6 +67,7 @@
           <button data-a="zatvori" title="Smanji">–</button></span></div>
         ${stanje.ucitava ? '<div class="info">Dohvaćam cjenik Carinske uprave… (prvi put za marku može potrajati 10–20 s)</div>' : ''}
         ${stanje.greska ? `<div class="err">${esc(stanje.greska)}</div>` : ''}
+        ${stanje.ppmvCeka ? '<div class="info">Računam PPMV službenim kalkulatorom Carinske uprave…</div>' : ''}
         ${r ? `
           <div class="total">${fmt(r.ukupno)}<small>ukupno u RH, registrirano</small></div>
           <table>${r.stavke.map(s => `<tr><td>${esc(s.naziv)}${s.info ? `<div class="sub">${esc(s.info)}</div>` : ''}</td><td class="n">${fmt(s.iznos)}</td></tr>`).join('')}</table>
@@ -100,14 +102,33 @@
           </div>
           <div class="row"><button data-a="primijeni">Primijeni i ponovno traži</button></div>
         </details>
-        <div class="foot">Procjena – provjerite PPMV u <a href="${KALKULATOR}" target="_blank">službenom kalkulatoru</a>.</div>
+        <div class="foot">${r && r.ppmv && r.ppmv.sluzbeni ? 'PPMV: službeni informativni kalkulator Carinske uprave (iznos u carinskom uredu može se razlikovati ovisno o opremi).' : 'PPMV je procjena – provjerite u <a href="' + KALKULATOR + '" target="_blank">službenom kalkulatoru</a>.'} Registracija i AO su procjene.</div>
       </div>`;
+  }
+
+  function kljucModela(m) {
+    const o = stanje.oglas;
+    return [m.cijenaNovo, m.co2 || o.co2, m.gorivo || o.gorivo, o.prvaReg ? o.prvaReg.mjesec + '/' + o.prvaReg.godina : ''].join('|');
+  }
+
+  /** PPMV preko službenog kalkulatora Carinske uprave (asinkrono; do tada se prikazuje procjena). */
+  async function dohvatiSluzbeni(model, k) {
+    stanje.sluzbeni[k] = { ceka: true };
+    const r = await posalji({ tip: 'ppmv', model, oglas: stanje.oglas });
+    stanje.sluzbeni[k] = r.ok ? r.rezultat : { greska: r.greska };
+    preracunaj();
+    render();
   }
 
   function preracunaj() {
     if (!stanje || !stanje.tarife) return;
     const model = stanje.odabran >= 0 && stanje.kandidati ? stanje.kandidati[stanje.odabran] : null;
-    stanje.rezultat = C.izracunaj(stanje.oglas, model || null, stanje.tarife, stanje.postavke);
+    stanje.sluzbeni = stanje.sluzbeni || {};
+    const k = model ? kljucModela(model) : null;
+    const sl = k ? stanje.sluzbeni[k] : null;
+    stanje.ppmvCeka = !!(sl && sl.ceka);
+    stanje.rezultat = C.izracunaj(stanje.oglas, model || null, stanje.tarife, stanje.postavke, undefined, sl && !sl.ceka ? sl : null);
+    if (model && !sl) { dohvatiSluzbeni(model, k); stanje.ppmvCeka = true; }
   }
 
   async function pokreni(oglas, osvjezi) {
@@ -196,9 +217,8 @@
       b.addEventListener('click', ev => {
         ev.preventDefault(); ev.stopPropagation();
         const oglas = X.izvuciKarticu(k.innerText);
-        pokreni(oglas, false).then(() => {
-          if (stanje && stanje.rezultat) b.textContent = '🇭🇷 ' + fmt(stanje.rezultat.ukupno);
-        });
+        if (stanje) stanje.gumb = b; else stanje = { gumb: b };
+        pokreni(oglas, false);
       }, true);
       k.appendChild(b);
     }

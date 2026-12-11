@@ -15,7 +15,8 @@ kad ga uvezete i registrirate u Hrvatskoj.
    to razdoblje (npr. BMW, Mercedes, Toyota objavljuju samo aktualnu ponudu), dodatno se skine cjenik važeći na taj datum.
    Stare cijene u kunama preračunavaju se po 7,5345. Možete odabrati drugi red ili ručno pretražiti cjenik.
 4. Izračuna:
-   - PPMV (komponenta po cijeni novog + CO2 komponenta, × postotak za rabljeno prema starosti),
+   - **PPMV preko službenog informativnog kalkulatora Carinske uprave** (cijena novog i CO2 iz cjenika, gorivo, datum prve
+     registracije) – isti izračun kao na carina.gov.hr, s tablicama važećim na dan prve registracije i postotkom iz Tablice 1 Pravilnika,
    - PDV u RH ako je vozilo "novo" (≤ 6 mj. ili ≤ 6000 km) ili kupujete na tvrtku,
    - prijevoz, ispitivanje vozila za uvoz (CVH),
    - **tehnički pregled + registraciju** i **obvezno (AO) osiguranje** procijenjeno po snazi motora.
@@ -47,10 +48,11 @@ te napredno uređivanje svih tarifa (JSON).
 
 ## ⚠️ Točnost
 
-- **Tablice PPMV-a** u `src/tarife.js` rekonstruirane su iz javnih opisa: prag od 26.544,56 €, stope od 3 % do 17 %,
-  postoci za rabljena vozila 96 % → 65 % (2 god.) → 41,56 % (5 god.) → 22,66 % (10 god.). Međuvrijednosti i CO2 razredi
-  su **procjena** – uskladite ih sa službenom Uredbom/Pravilnikom (Postavke → Napredno) i provjerite rezultat u službenom kalkulatoru.
-- Ako Excel ima stupac s iznosom PPMV-a za novo vozilo, koristi se on (točnije od izračuna).
+- **PPMV** računa službeni informativni kalkulator Carinske uprave. U carinskom uredu iznos se može razlikovati jer se vozilo
+  „individualizira” prema stvarnoj opremi – zato je važno da je u panelu odabran točan red iz cjenika (oprema, mjenjač, karoserija).
+- Ako kalkulator nije dostupan, koristi se rezervni izračun po tablicama u `src/tarife.js` (očitane iz službenog kalkulatora
+  u prosincu 2026.; za vozila registrirana prije 2023. stvarne tablice su bile drugačije pa procjena može odstupati).
+- Nije uključeno umanjenje za plug-in hibride (po dosegu na struju), kampere i vozila sa 7+1/8+1 sjedala.
 - Registracija i AO su okvirne procjene po kW; stvarna premija ovisi o osiguravatelju, mjestu i bonusu.
 - Struktura stranica mobile.de/AutoUncle i Carinske uprave može se promijeniti – sve izvučene vrijednosti mogu se ispraviti u panelu.
 

@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Uvoznik",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "description": "Ukupna cijena uvoza automobila u Hrvatsku (PPMV, registracija, AO) izravno na oglasima mobile.de i AutoUncle.",
   "browser_specific_settings": {
     "gecko": {

@@ -1,13 +1,13 @@
 /* Uvoznik – izračun ukupne cijene uvoza vozila u RH. */
 (function (root) {
-  function progresivno(iznos, razredi, kljucStope, mnozitelj) {
-    let ukupno = 0;
+  /** Iznos iz tablice razreda: fiksno + stopa × (x − od). `ukljucivoOd`: razred je [od, do), inače (od, do]. */
+  function razred(x, razredi, kljucStope, ukljucivoOd) {
     for (const r of razredi) {
-      if (iznos <= r.od) break;
-      const gornja = r.do == null ? iznos : Math.min(iznos, r.do);
-      ukupno += (gornja - r.od) * r[kljucStope] * mnozitelj;
+      const iznad = ukljucivoOd ? x >= r.od : x > r.od;
+      const ispod = r.do == null || (ukljucivoOd ? x < r.do : x <= r.do);
+      if (iznad && ispod) return (r.fiksno || 0) + (x - r.od) * r[kljucStope];
     }
-    return ukupno;
+    return 0;
   }
 
   function vrijednostIzTablice(x, tablica) {
@@ -29,6 +29,12 @@
     return tocke[tocke.length - 1][1];
   }
 
+  function stepenasto(x, tocke) {
+    let v = tocke[0][1];
+    for (const [m, p] of tocke) { if (x >= m) v = p; else break; }
+    return v;
+  }
+
   function mjeseciOd(prvaReg, danas) {
     if (!prvaReg || !prvaReg.godina) return null;
     const m = (danas.getFullYear() - prvaReg.godina) * 12 + (danas.getMonth() + 1 - (prvaReg.mjesec || 1));
@@ -47,17 +53,18 @@
   function ppmvNovo(cijenaNovo, co2, gorivo, tarife) {
     const vrsta = vrstaGoriva(gorivo);
     if (vrsta === 'elektro') return { cijenaDio: 0, co2Dio: 0, ukupno: 0, napomena: 'Električna vozila oslobođena PPMV-a' };
-    const cijenaDio = cijenaNovo ? progresivno(cijenaNovo, tarife.ppmvCijena, 'stopa', 1) : 0;
+    const cijenaDio = cijenaNovo ? razred(cijenaNovo, tarife.ppmvCijena, 'stopa', false) : 0;
     const tab = vrsta === 'dizel' ? tarife.ppmvCo2.dizel : tarife.ppmvCo2.benzin;
-    const co2Dio = co2 ? progresivno(co2, tab, 'eurPoG', 1) : 0;
+    const co2Dio = co2 ? razred(Math.round(co2), tab, 'eurPoG', true) : 0;
     return { cijenaDio, co2Dio, ukupno: cijenaDio + co2Dio };
   }
 
   /**
    * @param oglas  {cijena, pdvIskaziv, prvaReg:{mjesec,godina}, km, kw, gorivo, co2}
    * @param model  {cijenaNovo, co2, ppmvNovo} – red iz Excela Carinske uprave (može biti null)
+   * @param sluzbeni rezultat službenog kalkulatora Carinske uprave ({iznos, osnova, postotak, ...}) ili null
    */
-  function izracunaj(oglas, model, tarife, postavke, danas) {
+  function izracunaj(oglas, model, tarife, postavke, danas, sluzbeni) {
     danas = danas || new Date();
     const stavke = [];
     const upozorenja = [];
@@ -83,18 +90,26 @@
     const gorivo = (model && model.gorivo) || oglas.gorivo;
     let ppmv = null;
     if (!model) upozorenja.push('Model nije pronađen u cjeniku Carinske uprave – PPMV nije izračunat po cijeni novog vozila.');
-    if (model && model.vrijediOd && model.vrijediOd < 20210101) upozorenja.push('Cijena/CO2 iz cjenika prije 2021. – CO2 je po NEDC normi, a tablice u izračunu su za WLTP; provjerite iznos u službenom kalkulatoru.');
     if (!co2 && vrstaGoriva(gorivo) !== 'elektro') upozorenja.push('Nepoznata CO2 emisija.');
-    if (model || co2) {
+    if (sluzbeni && sluzbeni.iznos != null) {
+      ppmv = Object.assign({ sluzbeni: true, mjeseci, co2, cijenaNovo }, sluzbeni);
+      stavke.push({ naziv: 'PPMV', iznos: sluzbeni.iznos,
+        info: sluzbeni.osnova != null
+          ? `službeni kalkulator Carinske uprave: novo ${fmt(sluzbeni.osnova)} (vrijednosna ${fmt(sluzbeni.vrijednosnaNovo)} + ekološka ${fmt(sluzbeni.ekoloskaNovo)})` +
+            (sluzbeni.postotak != null ? ` × ${sluzbeni.postotak.toLocaleString('hr-HR')} %` : '')
+          : 'službeni kalkulator Carinske uprave' + (sluzbeni.napomena ? ` – ${sluzbeni.napomena}` : '') });
+    } else if (model || co2) {
+      if (sluzbeni && sluzbeni.greska) upozorenja.push('Službeni kalkulator nije odgovorio (' + sluzbeni.greska + ') – PPMV je procjena po tablicama.');
+      if (model && model.vrijediOd && model.vrijediOd < 20230101) upozorenja.push('Procjena PPMV-a koristi tablice iz 2026.; za vozila registrirana ranije vrijedile su druge tablice – iznos može odstupati.');
       let osnova;
       if (model && model.ppmvNovo) {
         osnova = { ukupno: model.ppmvNovo, cijenaDio: null, co2Dio: null, izExcela: true };
       } else {
         osnova = ppmvNovo(cijenaNovo, co2, gorivo, tarife);
       }
-      const postotak = mjeseci == null ? 100 : (novoVozilo && mjeseci <= 0 ? 100 : interpoliraj(mjeseci, tarife.postotakRabljeno));
+      const postotak = mjeseci == null ? 100 : stepenasto(mjeseci, tarife.postotakRabljeno);
       ppmv = { osnova, postotak, iznos: osnova.ukupno * postotak / 100, mjeseci, co2, cijenaNovo };
-      stavke.push({ naziv: 'PPMV', iznos: ppmv.iznos,
+      stavke.push({ naziv: 'PPMV (procjena)', iznos: ppmv.iznos,
         info: (osnova.izExcela ? `PPMV novog (cjenik) ${fmt(osnova.ukupno)}` :
           `novo: cijena ${fmt(osnova.cijenaDio)} + CO2 ${fmt(osnova.co2Dio)}`) +
           ` × ${postotak.toFixed(2)} %` + (mjeseci != null ? ` (${mjeseci} mj.)` : '') + (osnova.napomena ? ` – ${osnova.napomena}` : '') });
@@ -123,5 +138,5 @@
     return n.toLocaleString('hr-HR', { maximumFractionDigits: 0 }) + ' €';
   }
 
-  root.UvoznikCalc = { izracunaj, ppmvNovo, interpoliraj, vrijednostIzTablice, mjeseciOd, vrstaGoriva, fmt };
+  root.UvoznikCalc = { izracunaj, ppmvNovo, razred, stepenasto, interpoliraj, vrijednostIzTablice, mjeseciOd, vrstaGoriva, fmt };
 })(typeof globalThis !== 'undefined' ? globalThis : this);

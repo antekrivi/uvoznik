@@ -20,6 +20,11 @@ const env = {
     if (!r.ok) throw new Error(`HTTP ${r.status} za ${url}`);
     return r.arrayBuffer();
   },
+  async posaljiFormu(url, polja) {
+    const r = await fetch(url, { method: 'POST', credentials: 'omit', body: new URLSearchParams(polja) });
+    if (!r.ok) throw new Error(`HTTP ${r.status}`);
+    return r.text();
+  },
   spremiste: {
     async get(k) {
       if (memorija.has(k)) return memorija.get(k);
@@ -38,7 +43,9 @@ async function postavke() {
   const { postavke: p, tarife: t } = await chrome.storage.local.get(['postavke', 'tarife']);
   return {
     postavke: Object.assign({}, self.UvoznikTarife.DEFAULT_POSTAVKE, p || {}),
-    tarife: Object.assign({}, self.UvoznikTarife.DEFAULT_TARIFE, t || {})
+    // spremljene tarife starije verzije (procjena iz v0.1) se zanemaruju
+    tarife: Object.assign({}, self.UvoznikTarife.DEFAULT_TARIFE,
+      t && t.verzija === self.UvoznikTarife.DEFAULT_TARIFE.verzija ? t : {})
   };
 }
 
@@ -71,6 +78,12 @@ chrome.runtime.onMessage.addListener((msg, sender, odgovori) => {
       // ista logika datuma kao kod automatskog traženja; svi rezultati pretrage ostaju u popisu
       return { ok: true, kandidati: M.najboljiModeli(filtrirani, msg.oglas, 30, { svi: true }) };
     }
+    if (msg.tip === 'ppmv') {
+      const m = msg.model || {};
+      return { ok: true, rezultat: await self.UvoznikCarina.sluzbeniPpmv(env, {
+        cijenaNovo: m.cijenaNovo, co2: m.co2 || msg.oglas.co2, gorivo: m.gorivo || msg.oglas.gorivo, prvaReg: msg.oglas.prvaReg
+      }) };
+    }
     if (msg.tip === 'postavke') {
       const { postavke: p, tarife: t } = await postavke();
       return { ok: true, postavke: p, tarife: t };
@@ -78,7 +91,7 @@ chrome.runtime.onMessage.addListener((msg, sender, odgovori) => {
     if (msg.tip === 'ocistiCache') {
       memorija.clear();
       const sve = await chrome.storage.local.get(null);
-      await chrome.storage.local.remove(Object.keys(sve).filter(k => /^(idx|naj|na|xl|cjenik):/.test(k)));
+      await chrome.storage.local.remove(Object.keys(sve).filter(k => /^(idx|naj|na|xl|sl|cjenik):/.test(k)));
       return { ok: true };
     }
     return { ok: false, greska: 'Nepoznata poruka' };
