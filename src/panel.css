@@ -28,3 +28,5 @@ input:not([type]), input[type=text], input[type=number] { font: inherit; padding
 .row button, button[data-a=primijeni] { font: inherit; background: #0b5; color: #fff; border: 0; border-radius: 6px; padding: 5px 10px; cursor: pointer; }
 .foot { margin-top: 10px; font-size: 11px; color: #778; }
 a { color: #06c; }
+.nap { color: #a05a00; }
+.k i { color: #556; font-style: normal; font-size: 11px; }

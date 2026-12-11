@@ -20,35 +20,62 @@ function test(ime, fn) {
 
 const BASE = 'https://carina.gov.hr/trosarinsko-postupanje/x/prodajne-cijene-od-01-07-2013/4841';
 
-test('linkovi + marka', () => {
-  const html = `<ul><li><a href="/trosarinsko-postupanje/x/prodajne-cijene-od-01-07-2013/bmw/4850">BMW</a></li>
-    <li><a href="/trosarinsko-postupanje/x/prodajne-cijene-od-01-07-2013/mercedes-benz/4870">MERCEDES-BENZ</a></li>
-    <li><a href="/trosarinsko-postupanje/x/prodajne-cijene-od-01-07-2013/vw/4900"><span>Volkswagen</span></a></li>
-    <li><a href="/trosarinsko-postupanje/x/prodajne-cijene-od-01-07-2013/skoda/4901">&Scaron;koda</a></li></ul>`;
-  const l = M.linkovi(html, BASE);
-  assert.strictEqual(l.length, 4);
-  assert.ok(M.nadjiMarku(l, 'Mercedes-Benz', BASE).href.endsWith('/4870'));
-  assert.ok(M.nadjiMarku(l, 'VW', BASE).href.endsWith('/4900'));
-  assert.ok(M.nadjiMarku(l, 'Škoda', BASE).href.endsWith('/4901'));
-  assert.ok(M.nadjiMarku(l, 'bmw', BASE).href.endsWith('/4850'));
+// Isječak stvarne strukture početne stranice (prosinac 2026.)
+const POCETNA_HTML = `<div class="page_content"><ul>
+  <li><a href='/dodatne/prodajne-cijene-od-01-07-2013/aixam/4968'>AIXAM</a></li>
+  <li><a href='/audi-porsche-seat-skoda-volkswagen-cupra/4842'>AUDI, PORSCHE, SEAT, ŠKODA, VOLKSWAGEN, CUPRA</a></li>
+  <li><a href='/dodatne/prodajne-cijene-od-01-07-2013/bmw-mini/8721'>BMW, MINI</a></li>
+  <li><a href='/dodatne/prodajne-cijene-od-01-07-2013/citroen-ds/4857'>CITROËN, DS</a></li>
+  <li><a href='/dodatne/prodajne-cijene-od-01-07-2013/mercedes-benz-smart/4884'>MERCEDES-BENZ, SMART</a></li>
+  <li><a href='/dodatne/prodajne-cijene-od-01-07-2013/lynk-co/14247'>LYNK&CO</a></li>
+</ul></div><div class="article_right"><a href="/x/1">VW novosti</a></div>`;
+
+test('linkovi + marka (grupe marki)', () => {
+  const l = M.linkovi(M.sadrzaj(POCETNA_HTML), BASE);
+  assert.strictEqual(l.length, 6);
+  assert.ok(M.nadjiMarku(l, 'Volkswagen', BASE).href.endsWith('/4842'));
+  assert.ok(M.nadjiMarku(l, 'VW', BASE).href.endsWith('/4842'));
+  assert.ok(M.nadjiMarku(l, 'Škoda', BASE).href.endsWith('/4842'));
+  assert.ok(M.nadjiMarku(l, 'Mercedes-Benz', BASE).href.endsWith('/4884'));
+  assert.ok(M.nadjiMarku(l, 'Mercedes', BASE).href.endsWith('/4884'));
+  assert.ok(M.nadjiMarku(l, 'MINI', BASE).href.endsWith('/8721'));
+  assert.ok(M.nadjiMarku(l, 'Citroën', BASE).href.endsWith('/4857'));
   assert.strictEqual(M.nadjiMarku(l, 'Opel', BASE), null);
 });
 
-test('najnovija mapa', () => {
-  const stranica = 'https://carina.gov.hr/a/prodajne-cijene-od-01-07-2013/bmw/4850';
-  const html = `<a href="/a/prodajne-cijene-od-01-07-2013/bmw/cijene-od-01-03-2025/9001">Cijene od 01.03.2025.</a>
-    <a href="/a/prodajne-cijene-od-01-07-2013/bmw/cijene-od-01-10-2025/9100">Cijene od 01.10.2025.</a>
-    <a href="/a/prodajne-cijene-od-01-07-2013/bmw/cijene-od-15-12-2024/8800">Cijene od 15.12.2024.</a>
-    <a href="/a/drugo/123">Drugo</a><a href="/UserDocsImages/x.pdf">pdf</a>`;
-  const p = M.najnovijiPrvo(M.podmape(M.linkovi(html, stranica), stranica));
-  assert.strictEqual(p.length, 3);
-  assert.ok(p[0].href.endsWith('/9100'));
+test('mape po godinama + paginacija + datoteke', () => {
+  const marka = 'https://carina.gov.hr/audi-porsche-seat-skoda-volkswagen-cupra/4842';
+  const g = M.godisnjeMape(M.linkovi(`<div class="page_content">
+    <a href='/p/audi-porsche-seat-skoda-volkswagen-cupra/2025-15741/15741'>2025.</a>
+    <a href='/p/audi-porsche-seat-skoda-volkswagen-cupra/2026-18211/18211'>2026.</a></div>`, marka));
+  assert.deepStrictEqual(Object.keys(g).sort(), ['2025', '2026']);
+  const stranica = g[2026];
+  const l = M.linkovi(`<div class="page_content">
+    <a href="/UserDocsImages//dokumenti/Cjenici//AUDI,CUPRA,SEAT,ŠKODA,VW 31.08.2026..xlsx">Cjenik - 31.08.2026.</a>
+    <a href="/UserDocsImages//dokumenti/Cjenici//Porsche 09.09.2026..xlsx">Cjenik PORSCHE - 09.09.2026.</a>
+    <a href="/UserDocsImages//dokumenti/Cjenici//AUDI,CUPRA,SEAT,ŠKODA,VW 30.11.2026..xlsx">Cjenik - 30.11.2026.</a>
+    <a href="javascript:;">&laquo; Prethodna</a><a href="/2026-18211/18211?trazi=1&=&amp;page=1">1</a></div>`, stranica);
+  assert.strictEqual(M.stranicePaginacije(l).length, 1);
+  const dat = l.filter(x => M.jeExcel(x.href)).map(x => ({ href: x.href, tekst: x.tekst, datum: M.datumLinka(x) }));
+  const sve = ['Audi', 'Porsche', 'Seat', 'Škoda', 'Volkswagen', 'Cupra'];
+  const vw = M.datotekeZaMarku(dat, 'Volkswagen', sve);
+  assert.strictEqual(vw.length, 2);
+  assert.strictEqual(Math.max(...vw.map(d => d.datum)), 20261130);
+  const p = M.datotekeZaMarku(dat, 'Porsche', sve);
+  assert.strictEqual(p.length, 1);
 });
 
-test('datum ključ', () => {
+test('datum linka: tekst ima prednost pred godinom iz naziva datoteke', () => {
+  assert.strictEqual(M.datumLinka({ tekst: 'Cjenik - 02.01.2020.', href: 'https://x/BMW%202020%200102.xlsx' }), 20200102);
+  assert.strictEqual(M.datumLinka({ tekst: 'Cjenik', href: 'https://x/Mercedes%2007.12.2026..xlsx' }), 20261207);
   assert.strictEqual(M.datumKljuc('od 1.7.2013'), 20130701);
   assert.strictEqual(M.datumKljuc('BMW_2025-10-01.xlsx'), 20251001);
-  assert.strictEqual(M.datumKljuc('cijene listopad 2025'), 20251001);
+});
+
+test('cjenici gospodarskih vozila se preskaču', () => {
+  const d = [{ href: 'https://x/M-B%202022%201609.xlsx', tekst: 'Cjenik - 16.09.2022.' },
+    { href: 'https://x/MB%20gospodarska%202022.xlsx', tekst: 'Cjenik gospodarskih vozila - 26.04.2022.' }];
+  assert.strictEqual(M.datotekeZaMarku(d, 'Mercedes-Benz', ['Mercedes-Benz', 'Smart']).length, 1);
 });
 
 function excel(rows) {
@@ -59,35 +86,90 @@ function excel(rows) {
   return XLSX.utils.sheet_to_json(wb2.Sheets.List1, { header: 1, raw: true, defval: null });
 }
 
-const ROWS = excel([
-  ['Prodajne cijene vozila marke Volkswagen od 01.10.2025.'],
-  [],
-  ['Marka', 'Model', 'Tip / varijanta', 'Vrsta goriva', 'Snaga (kW)', 'Obujam (cm3)', 'Emisija CO2 (g/km)', 'Prodajna cijena (EUR)'],
-  ['VOLKSWAGEN', 'GOLF', 'Golf Life 1.5 TSI', 'benzin', 85, 1498, 131, 29850.5],
-  ['VOLKSWAGEN', 'GOLF', 'Golf Style 1.5 eTSI DSG', 'benzin', 110, 1498, 128, 34990],
-  ['VOLKSWAGEN', 'GOLF', 'Golf Life 2.0 TDI', 'dizel', 85, 1968, 118, 32100],
-  ['VOLKSWAGEN', 'PASSAT', 'Passat Variant Business 2.0 TDI DSG', 'dizel', 110, 1968, 139, '45.200,00'],
-  ['VOLKSWAGEN', 'POLO', 'Polo Life 1.0 TSI', 'benzin', 70, 999, 120, 21490],
+// Stvarni format (AUDI,CUPRA,SEAT,ŠKODA,VW 30.11.2026.xlsx, list "VOLKSWAGEN, VW"), skraćeno
+const VW_ZAG = ['MARKA', 'TRGOVAČKI NAZIV', 'RAZINA OPREME', 'VRSTA MJENJAČA', 'PRIJENOS', 'VRATA', 'GORIVO', 'OBUJAM  (ccm)', 'SNAGA  (kW)', 'PRODAJNA CIJENA (kn)', 'PRODAJNA CIJENA (EUR)', 'VRIJEDI OD', 'CO2 (g/km)', 'KOMPLETNO IME', 'MODEL', 'TIP', 'VARIJANTA', 'VERZIJA', 'MODEL KOD', 'PAKET KOD', 'BOJA', 'MY - MODEL YEAR', 'BROJ SJEDALA', 'EURO NORMA', 'MOTOR '];
+const VW_ROWS = excel([
+  VW_ZAG,
+  ['VOLKSWAGEN, VW', 'GOLF', 'Highline', 'Automatski', 'DSG 7 st. pr.', 5, 'B', 1498, 110, 175000, null, 43374, 119, 'GOLF 1.5 TSI EVO DSG Highline / Benzin / 1,5l /110 kW/150 KS / 5-Vrata', 'X', 'CD', null, null, null, null, null, 2019, 5, 'EURO 6', 'Benzin / 1,5l /110 kW/150 KS'],
+  ['VOLKSWAGEN, VW', 'GOLF', 'Style', 'Automatski', 'DSG 7 st. pr.', 5, 'MH', 1498, 110, null, 32290.02, 44620, 129, 'GOLF 1.5 eTSI DSG Style / Benzin/Hybrid / 1,5l /110 kW/150 KS / 5-Vrata', 'X', 'CD', null, null, null, null, null, 2022, 5, 'EURO 6', ''],
+  ['VOLKSWAGEN, VW', 'GOLF', 'Style', 'Automatski', 'DSG 7 st. pr.', 5, 'MH', 1498, 110, null, 35990.5, 46356, 128, 'GOLF 1.5 eTSI DSG Style / Benzin/Hybrid / 1,5l /110 kW/150 KS / 5-Vrata', 'X', 'CD', null, null, null, null, null, 2027, 5, 'Euro 7', ''],
+  ['VOLKSWAGEN, VW', 'GOLF', 'Style', 'Automatski', 'DSG 7 st. pr.', 5, 'MH', 1498, 110, null, 32536.23, 44620, 132, 'GOLF VARIANT 1.5 eTSI DSG Style / Benzin/Hybrid / 1,5l /110 kW/150 KS / 5-Vrata', 'X', 'CD', null, null, null, null, null, 2022, 5, 'EURO 6', ''],
+  ['VOLKSWAGEN, VW', 'GOLF', 'Life', 'Rucni', 'Man. 6', 5, 'D', 1968, 85, null, 31000, 44620, 118, 'GOLF 2.0 TDI Life / Diesel / 2l /85 kW/115 KS / 5-Vrata', 'X', 'CD', null, null, null, null, null, 2022, 5, 'EURO 6', ''],
+  ['VOLKSWAGEN, VW', 'PASSAT', 'Business', 'Automatski', 'DSG', 5, 'D', 1968, 110, null, 45200, 44620, 139, 'PASSAT Variant Business 2.0 TDI DSG / Diesel / 2l /110 kW/150 KS / 5-Vrata', 'X', 'CD', null, null, null, null, null, 2022, 5, 'EURO 6', ''],
+  [null, null, null, null, ' - POMOĆNI KRITERIJI ', null, null, null, null, null, null, null, null, null]
 ]);
 
-test('parsiranje Excela', () => {
-  const z = M.parsirajList(ROWS, { datoteka: 'vw.xlsx', url: 'u', list: 'List1' });
-  assert.strictEqual(z.length, 5);
-  assert.strictEqual(z[0].co2, 131);
-  assert.strictEqual(z[0].kw, 85);
-  assert.strictEqual(z[0].cijenaNovo, 29850.5);
-  assert.strictEqual(z[3].cijenaNovo, 45200);
-  assert.ok(z[1].naziv.includes('Golf Style 1.5 eTSI'));
+test('parsiranje Excela – standardni format carine (kn/EUR, VRIJEDI OD)', () => {
+  const z = M.parsirajList(VW_ROWS, { datoteka: 'vw.xlsx', url: 'u', list: 'VOLKSWAGEN, VW', marka: 'Volkswagen' });
+  assert.strictEqual(z.length, 6);
+  assert.strictEqual(z[0].cijenaNovo, Math.round(175000 / 7.5345 * 100) / 100);
+  assert.strictEqual(z[0].vrijediOd, 20181001);
+  assert.strictEqual(z[1].co2, 129);
+  assert.strictEqual(z[1].kw, 110);
+  assert.strictEqual(z[1].gorivo, 'Benzin/Hybrid');
+  assert.strictEqual(z[1].naziv, 'GOLF Style');
+  assert.ok(z[1].puni.startsWith('GOLF 1.5 eTSI'));
 });
 
-test('traženje modela', () => {
-  const z = M.parsirajList(ROWS, {});
-  const k = M.najboljiModeli(z, { marka: 'Volkswagen', model: 'Golf', naslov: 'Volkswagen Golf VIII 1.5 eTSI DSG Style', kw: 110, gorivo: 'Benzin' });
-  assert.ok(k[0].naziv.includes('Golf Style 1.5 eTSI'), k[0].naziv);
-  const k2 = M.najboljiModeli(z, { marka: 'VW', model: 'Golf', naslov: 'VW Golf 2.0 TDI Life', kw: 85, gorivo: 'Diesel' });
-  assert.ok(k2[0].naziv.includes('2.0 TDI'), k2[0].naziv);
+test('traženje modela + cijena važeća na dan prve registracije', () => {
+  const z = M.parsirajList(VW_ROWS, { marka: 'Volkswagen' });
+  const oglas = { marka: 'Volkswagen', model: 'Golf', naslov: 'Volkswagen Golf VIII 1.5 eTSI DSG Style', kw: 110, gorivo: 'Benzin', prvaReg: { mjesec: 3, godina: 2022 } };
+  const k = M.najboljiModeli(z, oglas);
+  assert.ok(/^GOLF 1.5 eTSI DSG Style/.test(k[0].puni), k[0].puni);   // ne Variant
+  assert.strictEqual(k[0].cijenaNovo, 32290.02);                       // cijena iz 2022., ne 2026.
+  const k2 = M.najboljiModeli(z, Object.assign({}, oglas, { prvaReg: null }));
+  assert.strictEqual(k2[0].cijenaNovo, 35990.5);                       // bez datuma → najnovija
   const k3 = M.najboljiModeli(z, { marka: 'VW', model: 'Passat', naslov: 'Volkswagen Passat Variant 2.0 TDI', kw: 110, gorivo: 'Diesel' });
-  assert.ok(k3[0].naziv.includes('Passat'));
+  assert.ok(k3[0].puni.startsWith('PASSAT'));
+  const k4 = M.najboljiModeli(z, { marka: 'VW', model: 'Golf', naslov: 'VW Golf Variant 1.5 eTSI Style', kw: 110, gorivo: 'Benzin' });
+  assert.ok(k4[0].puni.startsWith('GOLF VARIANT'), k4[0].puni);
+});
+
+test('parsiranje Excela – Toyota (snaga u tekstu, kune bez oznake)', () => {
+  const rows = excel([
+    ['NAPOMENA: CO2 EMISIJE MOGU ODSTUPATI +/- 5 GRAMA'],
+    ['MODEL', 'MOTOR (SNAGA)', 'KAROSERIJA', 'MJENJAČ', 'OPREMA', 'GORIVO', 'CO2', 'BOJA', 'PREPORUČENA', 'KATASHIKI', 'SFX'],
+    ['MY21 COROLLA TS', '1,8 HIBRID (72 kW)', 'KARAVAN', 'E-CVT', 'LUNA', 'BENZIN EURO 6', 103, 'SOLID', 202314, 'X', 'Y']
+  ]);
+  const z = M.parsirajList(rows, { list: 'CARINA', datum: 20210813 });
+  assert.strictEqual(z.length, 1);
+  assert.strictEqual(z[0].kw, 72);
+  assert.strictEqual(z[0].cijenaNovo, Math.round(202314 / 7.5345 * 100) / 100);
+  assert.strictEqual(z[0].vrijediOd, 20210813);
+  const k = M.najboljiModeli(z, { marka: 'Toyota', model: 'Corolla', naslov: 'Toyota Corolla Touring Sports 1.8 Hybrid', kw: 90, gorivo: 'Hybrid' });
+  assert.strictEqual(k.length, 1);
+});
+
+test('parsiranje Excela – Renault (list po modelu, spojene ćelije, "bez PPMV-a")', () => {
+  const rows = excel([
+    ['cjenik vozila', null, null, null, null, null, null, null, '01/01/2024'],
+    [],
+    ['razina opreme', 'motor', 'kod verzije', 'gorivo', 'CO2 (g/km)', 'kW (KS)', 'preporučena cijena s PDV-om'],
+    [],
+    ['evolution', 'TCe 90', 'BLWM6H6', 'Benzin', 118, '67 (90)', 18061.31],
+    [null, 'TCe 100 LPG', 'BLWMTH6', 'Benzin + LPG', 109, '74 (100)', 18600]
+  ]);
+  const z = M.parsirajList(rows, { list: 'CLIO-faza2', datum: 20240201 });
+  assert.strictEqual(z.length, 2);
+  assert.strictEqual(z[1].naziv, 'CLIO-faza2 TCe 100 LPG evolution');
+  assert.strictEqual(z[0].kw, 67);
+  assert.strictEqual(z[0].cijenaNovo, 18061.31);
+  const z2 = M.parsirajList(excel([
+    ['MARKA', 'TRGOVAČKI NAZIV', 'RAZINA OPREME', 'GORIVO', 'SNAGA (kW)', 'PRODAJNA CIJENA s PDV-om bez PPMV-a (€)', 'VRIJEDI OD', 'CO2 (g/km)', 'KOMPLETNO IME'],
+    ['DACIA', 'BIGSTER', 'Essential', 'Benzin', 103, 23935.49, 46327, 122, 'DACIA BIGSTER Essential mild hybrid 140'],
+    ['RENAULT', 'CLIO', 'evolution', 'Benzin', 67, 19000, 46327, 118, 'RENAULT CLIO evolution TCe 90']
+  ]), { list: 'podaci', marka: 'Renault' });
+  assert.strictEqual(z2.length, 1);
+  assert.strictEqual(z2[0].cijenaNovo, 19000);
+  assert.strictEqual(z2[0].ppmvNovo, null);
+});
+
+test('Peugeot: zaglavlje "C02" (nula umjesto O)', () => {
+  const z = M.parsirajList(excel([
+    ['MARKA', 'TRGOVAČKI NAZIV', 'RAZINA OPREME', 'GORIVO', 'SNAGA  (kW)', 'PRODAJNA CIJENA (EUR)', 'VRIJEDI OD', 'C02 g/km (WLTP)', 'KOMPLETNO IME'],
+    ['Peugeot', '308 SW', 'ALLURE', 'benzin', 96, 28985, 44866, 127, '308 SW ALLURE PureTech 130']
+  ]), {});
+  assert.strictEqual(z[0].co2, 127);
 });
 
 test('izvlačenje iz teksta oglasa (mobile.de DE)', () => {

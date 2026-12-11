@@ -7,9 +7,13 @@ kad ga uvezete i registrirate u Hrvatskoj.
 
 1. Na stranici oglasa iz oglasa izvuče marku, model, cijenu, prvu registraciju, kilometre, snagu (kW/KS), gorivo, CO2 i je li PDV iskaziv.
 2. Ode na [stranicu Carinske uprave s cjenicima](https://carina.gov.hr/trosarinsko-postupanje/dodatne-informacije-o-trosarinama-i-posebnim-porezima/posebni-porez-na-motorna-vozila-3650/informativni-kalkulator-za-izracun-ppmv-a/prodajne-cijene-od-01-07-2013/4841),
-   pronađe marku, uđe u **najnoviju mapu** (po datumu u nazivu, zatim po ID-u stranice), skine Excel cjenik(e) i pretraži ih.
-3. Iz Excela uzme **cijenu vozila kao novog** i **CO2 emisiju** modela koji najbolje odgovara oglasu
-   (bodovanje po nazivu modela/varijante, snazi u kW, gorivu, obujmu). Možete odabrati drugi red ili ručno pretražiti cjenik.
+   pronađe marku (i kad je u grupi, npr. „AUDI, PORSCHE, SEAT, ŠKODA, VOLKSWAGEN, CUPRA”), uđe u mapu najnovije godine,
+   prođe sve stranice popisa i skine **najnoviji Excel cjenik** (iz njega čita samo list tražene marke).
+3. U Excelu traži model s oglasa (naziv, varijanta, karoserija – npr. Variant/Touring/Combi, pogon, snaga u kW, gorivo, obujam)
+   i uzme **cijenu vozila kao novog** i **CO2 emisiju**. Ako ista izvedba ima više cijena kroz vrijeme (stupac „VRIJEDI OD”),
+   uzima se cijena koja je vrijedila **na dan prve registracije** – tako to traži i zakon. Ako najnoviji cjenik ne pokriva
+   to razdoblje (npr. BMW, Mercedes, Toyota objavljuju samo aktualnu ponudu), dodatno se skine cjenik važeći na taj datum.
+   Stare cijene u kunama preračunavaju se po 7,5345. Možete odabrati drugi red ili ručno pretražiti cjenik.
 4. Izračuna:
    - PPMV (komponenta po cijeni novog + CO2 komponenta, × postotak za rabljeno prema starosti),
    - PDV u RH ako je vozilo "novo" (≤ 6 mj. ili ≤ 6000 km) ili kupujete na tvrtku,
@@ -17,7 +21,10 @@ kad ga uvezete i registrirate u Hrvatskoj.
    - **tehnički pregled + registraciju** i **obvezno (AO) osiguranje** procijenjeno po snazi motora.
 5. Na popisu rezultata svaki oglas dobije gumb **🇭🇷 Cijena u RH**.
 
-Cjenik se sprema lokalno (zadano 7 dana) pa je sljedeći oglas iste marke trenutan.
+Cjenik se sprema lokalno (zadano 7 dana). Prvo učitavanje marke traje 5–15 s (VW grupa ima Excel od ~7 MB), sljedeći oglasi su trenutni.
+
+Provjereno na stvarnim cjenicima carine (prosinac 2026.): VW, Škoda, Audi, BMW, Mercedes-Benz, Peugeot, Renault, Dacia, Hyundai, Ford, Toyota.
+Formati Excela razlikuju se po uvozniku; parser prepoznaje stupce po zaglavlju, pa ako neka marka ne radi, javite naziv datoteke.
 
 ## Instalacija
 
@@ -40,8 +47,9 @@ te napredno uređivanje svih tarifa (JSON).
 ## Razvoj
 
 ```
-src/background.js  dohvat stranica Carinske uprave, Excel (SheetJS), cache
-src/match.js       parsiranje linkova, najnovija mapa, zaglavlje Excela, traženje modela
+src/background.js  servisni radnik ekstenzije (poruke, fetch, chrome.storage)
+src/carina.js      navigacija carina.gov.hr: marka → godina → paginacija → Excel, odabir lista
+src/match.js       parsiranje linkova i Excela (više formata), traženje modela, cijena po datumu
 src/extract.js     izvlačenje podataka iz oglasa (JSON-LD + tekst stranice)
 src/calc.js        izračun troškova
 src/tarife.js      zadane tarife i postavke

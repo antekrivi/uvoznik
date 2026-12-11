@@ -2,6 +2,7 @@
 (function () {
   const C = globalThis.UvoznikCalc;
   const X = globalThis.UvoznikExtract;
+  const M = globalThis.UvoznikMatch;
   const fmt = C.fmt;
   const KALKULATOR = 'https://carina.gov.hr/trosarinsko-postupanje/dodatne-informacije-o-trosarinama-i-posebnim-porezima/posebni-porez-na-motorna-vozila-3650/informativni-kalkulator-za-izracun-ppmv-a/prodajne-cijene-od-01-07-2013/4841';
 
@@ -63,7 +64,7 @@
         <div class="hdr"><b>🇭🇷 Uvoznik</b><span>
           <button data-a="osvjezi" title="Ponovno dohvati cjenik">↻</button>
           <button data-a="zatvori" title="Smanji">–</button></span></div>
-        ${stanje.ucitava ? '<div class="info">Dohvaćam cjenik Carinske uprave…</div>' : ''}
+        ${stanje.ucitava ? '<div class="info">Dohvaćam cjenik Carinske uprave… (prvi put za marku može potrajati 10–20 s)</div>' : ''}
         ${stanje.greska ? `<div class="err">${esc(stanje.greska)}</div>` : ''}
         ${r ? `
           <div class="total">${fmt(r.ukupno)}<small>ukupno u RH, registrirano</small></div>
@@ -71,15 +72,16 @@
           ${r.upozorenja.map(u => `<div class="warn">⚠ ${esc(u)}</div>`).join('')}` : ''}
 
         <details ${stanje.kandidati && stanje.kandidati.length ? 'open' : ''}>
-          <summary>Model iz cjenika ${stanje.cjenik ? `(${esc(stanje.cjenik.marka)}, ${stanje.cjenik.ukupnoZapisa} modela)` : ''}</summary>
+          <summary>Model iz cjenika ${stanje.cjenik ? `(${esc(stanje.cjenik.grupa)}, ${stanje.cjenik.ukupnoZapisa} redaka)` : ''}</summary>
           <div class="kand">
             ${(stanje.kandidati || []).map((k, i) => `
               <label class="k ${i === stanje.odabran ? 'sel' : ''}"><input type="radio" name="k" data-i="${i}" ${i === stanje.odabran ? 'checked' : ''}>
-                <span><b>${esc(k.naziv)}</b><br>${k.kw ? k.kw + ' kW · ' : ''}${k.co2 ? k.co2 + ' g/km · ' : ''}${fmt(k.cijenaNovo)}${k.ppmvNovo ? ' · PPMV ' + fmt(k.ppmvNovo) : ''}${k.gorivo ? ' · ' + esc(k.gorivo) : ''}</span></label>`).join('')}
+                <span><b>${esc(k.naziv)}</b>${k.puni && k.puni !== k.naziv ? `<br><i>${esc(k.puni)}</i>` : ''}<br>${k.kw ? k.kw + ' kW · ' : ''}${k.co2 ? k.co2 + ' g/km · ' : ''}${fmt(k.cijenaNovo)}${k.ppmvNovo ? ' · PPMV ' + fmt(k.ppmvNovo) : ''}${k.gorivo ? ' · ' + esc(k.gorivo) : ''}${k.vrijediOd ? ' · od ' + M.formatDatum(k.vrijediOd) : ''}${k.napomena ? `<br><span class="nap">${esc(k.napomena)}</span>` : ''}</span></label>`).join('')}
             <label class="k ${stanje.odabran === -1 ? 'sel' : ''}"><input type="radio" name="k" data-i="-1" ${stanje.odabran === -1 ? 'checked' : ''}><span>Bez cjenika (samo CO2 iz oglasa)</span></label>
           </div>
           <div class="row"><input data-k="upit" placeholder="Traži u cjeniku (npr. golf 1.5 tsi)"><button data-a="trazi">Traži</button></div>
-          ${odabrani ? `<div class="sub raw">${esc(odabrani.sirovo)}<br>Izvor: <a href="${esc(odabrani.izvor.url)}" target="_blank">${esc(odabrani.izvor.datoteka)}</a> (${esc(odabrani.izvor.list)})</div>` : ''}
+          ${odabrani ? `<div class="sub raw">Cijena novog ${fmt(odabrani.cijenaNovo)}${odabrani.vrijediOd ? ` (vrijedi od ${M.formatDatum(odabrani.vrijediOd)})` : ''}, CO2 ${odabrani.co2 || '–'} g/km${odabrani.euro ? ', ' + esc(odabrani.euro) : ''}<br>Izvor: <a href="${esc(odabrani.izvor.url)}" target="_blank">${esc(odabrani.izvor.datoteka)}</a> · list ${esc(odabrani.izvor.list)}</div>` : ''}
+          ${stanje.cjenik ? `<div class="sub">Cjenici: ${stanje.cjenik.datoteke.map(d => `<a href="${esc(d.url)}" target="_blank">${esc(d.naziv)}</a>`).join(', ')}</div>` : ''}
         </details>
 
         <details>
@@ -155,7 +157,7 @@
     else if (akcija === 'primijeni') pokreni(procitajPolja(), false);
     else if (akcija === 'trazi') {
       const upit = shadow.querySelector('[data-k=upit]').value;
-      posalji({ tip: 'pretrazi', marka: stanje.oglas.marka, upit }).then(r => {
+      posalji({ tip: 'pretrazi', oglas: stanje.oglas, upit }).then(r => {
         if (r.ok) { stanje.kandidati = r.kandidati; stanje.odabran = r.kandidati.length ? 0 : -1; preracunaj(); render(); }
         else { stanje.greska = r.greska; render(); }
       });

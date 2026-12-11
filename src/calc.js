@@ -83,6 +83,7 @@
     const gorivo = (model && model.gorivo) || oglas.gorivo;
     let ppmv = null;
     if (!model) upozorenja.push('Model nije pronađen u cjeniku Carinske uprave – PPMV nije izračunat po cijeni novog vozila.');
+    if (model && model.vrijediOd && model.vrijediOd < 20210101) upozorenja.push('Cijena/CO2 iz cjenika prije 2021. – CO2 je po NEDC normi, a tablice u izračunu su za WLTP; provjerite iznos u službenom kalkulatoru.');
     if (!co2 && vrstaGoriva(gorivo) !== 'elektro') upozorenja.push('Nepoznata CO2 emisija.');
     if (model || co2) {
       let osnova;
