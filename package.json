@@ -1,0 +1,7 @@
+{
+  "name": "uvoznik",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Chrome ekstenzija: ukupna cijena uvoza automobila u RH na oglasima mobile.de i AutoUncle",
+  "scripts": { "test": "node test/run.js" }
+}

@@ -1,0 +1,85 @@
+{
+  "manifest_version": 3,
+  "name": "Uvoznik",
+  "version": "0.1.0",
+  "description": "Ukupna cijena uvoza automobila u Hrvatsku (PPMV, registracija, AO) izravno na oglasima mobile.de i AutoUncle.",
+  "permissions": [
+    "storage",
+    "unlimitedStorage"
+  ],
+  "host_permissions": [
+    "https://carina.gov.hr/*",
+    "https://*.mobile.de/*",
+    "https://*.autouncle.de/*",
+    "https://*.autouncle.at/*",
+    "https://*.autouncle.ch/*",
+    "https://*.autouncle.it/*",
+    "https://*.autouncle.fr/*",
+    "https://*.autouncle.es/*",
+    "https://*.autouncle.nl/*",
+    "https://*.autouncle.pl/*",
+    "https://*.autouncle.se/*",
+    "https://*.autouncle.dk/*",
+    "https://*.autouncle.co.uk/*",
+    "https://*.autouncle.com/*"
+  ],
+  "background": {
+    "service_worker": "src/background.js"
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "https://*.mobile.de/*",
+        "https://*.autouncle.de/*",
+        "https://*.autouncle.at/*",
+        "https://*.autouncle.ch/*",
+        "https://*.autouncle.it/*",
+        "https://*.autouncle.fr/*",
+        "https://*.autouncle.es/*",
+        "https://*.autouncle.nl/*",
+        "https://*.autouncle.pl/*",
+        "https://*.autouncle.se/*",
+        "https://*.autouncle.dk/*",
+        "https://*.autouncle.co.uk/*",
+        "https://*.autouncle.com/*"
+      ],
+      "js": [
+        "src/tarife.js",
+        "src/calc.js",
+        "src/extract.js",
+        "src/content.js"
+      ],
+      "run_at": "document_idle"
+    }
+  ],
+  "web_accessible_resources": [
+    {
+      "resources": [
+        "src/panel.css"
+      ],
+      "matches": [
+        "https://*.mobile.de/*",
+        "https://*.autouncle.de/*",
+        "https://*.autouncle.at/*",
+        "https://*.autouncle.ch/*",
+        "https://*.autouncle.it/*",
+        "https://*.autouncle.fr/*",
+        "https://*.autouncle.es/*",
+        "https://*.autouncle.nl/*",
+        "https://*.autouncle.pl/*",
+        "https://*.autouncle.se/*",
+        "https://*.autouncle.dk/*",
+        "https://*.autouncle.co.uk/*",
+        "https://*.autouncle.com/*"
+      ]
+    }
+  ],
+  "options_ui": {
+    "page": "options/options.html",
+    "open_in_tab": true
+  },
+  "action": {
+    "default_title": "Uvoznik – postavke",
+    "default_popup": "options/options.html"
+  }
+}

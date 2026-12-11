@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="hr">
+<head>
+<meta charset="utf-8">
+<title>Uvoznik – postavke</title>
+<style>
+  body { font: 14px/1.4 system-ui, sans-serif; margin: 20px; min-width: 340px; max-width: 760px; color: #1b1f24; }
+  h1 { font-size: 20px; } h2 { font-size: 15px; margin-top: 22px; }
+  label { display: block; margin: 8px 0; }
+  input, select { font: inherit; padding: 4px 6px; margin-left: 6px; }
+  textarea { width: 100%; height: 340px; font: 12px ui-monospace, monospace; }
+  button { font: inherit; padding: 6px 12px; margin-right: 6px; cursor: pointer; }
+  .ok { color: #0a7d3e; } .err { color: #a01; }
+  small { color: #667; }
+</style>
+</head>
+<body>
+<h1>🇭🇷 Uvoznik – postavke</h1>
+<label>Kupujem kao
+  <select id="kupac"><option value="privatno">fizička osoba</option><option value="tvrtka">tvrtka (PDV u RH)</option></select></label>
+<label>PDV zemlje prodavatelja (%) <input id="pdvZemlje" type="number" step="0.1"> <small>DE 19, AT 20, IT 22, FR 20, NL 21</small></label>
+<label>Prijevoz / izvozne tablice (€) <input id="prijevoz" type="number"></label>
+<label>Bonus u AO osiguranju (%) <input id="aoPopust" type="number" min="0" max="50"> <small>0 = nova polica bez bonusa</small></label>
+<label>Cjenik Carinske uprave čuvaj (dana) <input id="cacheDana" type="number" min="0"></label>
+<button id="spremi">Spremi</button><button id="ocisti">Obriši spremljene cjenike</button> <span id="poruka"></span>
+
+<details>
+  <summary><h2 style="display:inline">Napredno: tarife (JSON)</h2></summary>
+  <p><small>Tablice PPMV-a, registracije i AO osiguranja. Uskladite ih sa službenim tablicama (Uredba / Pravilnik o PPMV-u) i cjenikom osiguravatelja.</small></p>
+  <textarea id="tarife"></textarea>
+  <button id="spremiTarife">Spremi tarife</button><button id="resetTarife">Vrati zadane</button>
+</details>
+<script src="../src/tarife.js"></script>
+<script src="options.js"></script>
+</body>
+</html>

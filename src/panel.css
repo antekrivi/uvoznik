@@ -1,0 +1,30 @@
+:host { all: initial; }
+.uv { font: 13px/1.35 system-ui, -apple-system, "Segoe UI", sans-serif; color: #1b1f24; }
+.fab { font: 600 14px system-ui, sans-serif; background: #0b5; color: #fff; border: 0; border-radius: 22px; padding: 10px 16px; cursor: pointer; box-shadow: 0 4px 14px rgba(0,0,0,.25); }
+.panel { width: 360px; max-height: 80vh; overflow: auto; background: #fff; border-radius: 12px; box-shadow: 0 8px 30px rgba(0,0,0,.3); padding: 12px 14px; }
+.hdr { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; font-size: 15px; }
+.hdr button { border: 0; background: #eef1f4; border-radius: 6px; width: 26px; height: 26px; cursor: pointer; font-size: 14px; }
+.total { font-size: 26px; font-weight: 700; color: #0a7d3e; margin: 4px 0 8px; }
+.total small { display: block; font-size: 11px; font-weight: 400; color: #667; }
+table { width: 100%; border-collapse: collapse; }
+td { padding: 4px 0; border-bottom: 1px solid #eef0f2; vertical-align: top; }
+td.n { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; padding-left: 8px; }
+.sub { font-size: 11px; color: #667; }
+.raw { margin-top: 6px; word-break: break-word; }
+.info { background: #eef6ff; padding: 6px 8px; border-radius: 6px; margin: 4px 0; }
+.err { background: #fdecec; color: #a01; padding: 6px 8px; border-radius: 6px; margin: 4px 0; }
+.warn { background: #fff6e0; color: #7a5200; padding: 4px 8px; border-radius: 6px; margin: 4px 0; font-size: 12px; }
+details { margin-top: 10px; border-top: 1px solid #e3e6ea; padding-top: 8px; }
+summary { cursor: pointer; font-weight: 600; }
+.kand { max-height: 220px; overflow: auto; margin: 6px 0; }
+.k { display: flex; gap: 6px; padding: 5px; border-radius: 6px; cursor: pointer; font-size: 12px; }
+.k.sel { background: #e8f7ee; }
+.grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-top: 6px; }
+.grid label { display: flex; flex-direction: column; font-size: 11px; color: #556; }
+.grid label.chk { flex-direction: row; align-items: center; gap: 6px; grid-column: span 2; }
+input:not([type]), input[type=text], input[type=number] { font: inherit; padding: 4px 6px; border: 1px solid #ccd2d8; border-radius: 6px; min-width: 0; }
+.row { display: flex; gap: 6px; margin-top: 6px; }
+.row input { flex: 1; }
+.row button, button[data-a=primijeni] { font: inherit; background: #0b5; color: #fff; border: 0; border-radius: 6px; padding: 5px 10px; cursor: pointer; }
+.foot { margin-top: 10px; font-size: 11px; color: #778; }
+a { color: #06c; }
