@@ -1,5 +1,9 @@
 /* Uvoznik – pozadinski servis: dohvaća cjenike Carinske uprave i traži model. */
-importScripts('../lib/xlsx.full.min.js', 'tarife.js', 'calc.js', 'match.js', 'carina.js');
+// Chrome: servisni radnik → učitaj ovisnosti ovdje.
+// Firefox: pozadinska stranica → ovisnosti su već učitane preko "background.scripts" u manifestu.
+if (typeof importScripts === 'function' && !self.UvoznikCarina) {
+  importScripts('../lib/xlsx.full.min.js', 'tarife.js', 'calc.js', 'match.js', 'carina.js');
+}
 
 const M = self.UvoznikMatch;
 const memorija = new Map();

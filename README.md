@@ -1,6 +1,6 @@
 # 🇭🇷 Uvoznik
 
-Chrome/Edge ekstenzija koja na oglasima **mobile.de** i **AutoUncle** prikazuje koliko bi auto koštao
+Ekstenzija za Chrome, Edge i Firefox koja na oglasima **mobile.de** i **AutoUncle** prikazuje koliko bi auto koštao
 kad ga uvezete i registrirate u Hrvatskoj.
 
 ## Što radi
@@ -28,9 +28,19 @@ Formati Excela razlikuju se po uvozniku; parser prepoznaje stupce po zaglavlju, 
 
 ## Instalacija
 
-1. Preuzmite repozitorij (ili ZIP) na računalo.
-2. Chrome → `chrome://extensions` → uključite **Developer mode** → **Load unpacked** → odaberite mapu `uvoznik`.
-3. Otvorite oglas na mobile.de ili AutoUncle – panel se pojavi dolje desno.
+**Chrome / Edge / Brave**
+1. Raspakirajte `uvoznik.zip` (ili preuzmite repozitorij).
+2. `chrome://extensions` → uključite **Developer mode** → **Load unpacked** → odaberite mapu.
+
+**Firefox (140+)**
+- Brzo (do zatvaranja Firefoxa): `about:debugging#/runtime/this-firefox` → **Load Temporary Add-on…** → odaberite `manifest.json` (ili `uvoznik.zip`).
+- Trajno: običan Firefox instalira samo potpisane dodatke. Besplatno potpisivanje bez objave: na
+  [addons.mozilla.org/developers](https://addons.mozilla.org/developers/) → *Submit a New Add-on* → *On your own*, učitajte ZIP i
+  dobit ćete potpisani `.xpi`. Druga mogućnost: Firefox Developer Edition / Nightly s `xpinstall.signatures.required = false` u `about:config`.
+- Ako panel javi grešku pri dohvaćanju cjenika: `about:addons` → Uvoznik → *Dopuštenja* → uključite pristup stranicama (carina.gov.hr).
+- Radi i na Firefoxu za Android (142+), nakon potpisivanja.
+
+Zatim otvorite oglas na mobile.de ili AutoUncle – panel se pojavi dolje desno.
 
 Postavke (ikona ekstenzije): fizička osoba / tvrtka, PDV zemlje prodavatelja, trošak prijevoza, bonus u AO osiguranju,
 te napredno uređivanje svih tarifa (JSON).
